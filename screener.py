@@ -45,7 +45,7 @@ def _load_ff_proxies(period: str = "5y") -> tuple[pd.Series, pd.Series, pd.Serie
     Falls back to ETF proxies if file not found.
     """
     if os.path.exists(FF_FILE):
-        return _load_ff_french(FF_FILE)
+        return _extend_ff_with_etfs(*_load_ff_french(FF_FILE))
     else:
         print("  Warning: FF data file not found, using ETF proxies")
         return _load_ff_etf_proxies()
@@ -79,6 +79,41 @@ def _load_ff_french(filepath: str) -> tuple[pd.Series, pd.Series, pd.Series]:
 
     print(f"  FF data loaded: {len(df)} days, {df.index[0].date()} to {df.index[-1].date()}")
     return mkt, smb, hml
+
+
+def _extend_ff_with_etfs(mkt, smb, hml):
+    """
+    French's file is published months in arrears. Without newer rows the residual
+    momentum score never moves after the file ends, because dates with no factor data
+    are dropped. Fill the gap with ETF proxies, rescaled to match French's factors over
+    the period where both exist.
+    """
+    last = mkt.index[-1]
+    try:
+        etf_mkt, etf_smb, etf_hml = _load_ff_etf_proxies()
+    except Exception as e:
+        etf_mkt, etf_smb, etf_hml = None, None, None
+        print(f"  ETF factor download failed: {e}")
+    if etf_mkt is None:
+        print(f"  WARNING: factor data stops at {last.date()} - residual momentum scores are stale")
+        return mkt, smb, hml
+
+    etf = pd.concat([etf_mkt, etf_smb, etf_hml], axis=1, keys=["mkt", "smb", "hml"]).dropna()
+    french = pd.concat([mkt, smb, hml], axis=1, keys=["mkt", "smb", "hml"])
+    both = etf.index.intersection(french.index)
+    new = etf[etf.index > last]
+    if len(both) < 252 or new.empty:
+        if new.empty:
+            print(f"  Factor data is current to {last.date()}")
+        else:
+            print(f"  WARNING: too little overlap to extend factors past {last.date()} - scores are stale")
+        return mkt, smb, hml
+
+    beta, *_ = np.linalg.lstsq(etf.loc[both].values, french.loc[both].values, rcond=None)
+    added = pd.DataFrame(new.values @ beta, index=new.index, columns=french.columns)
+    out = pd.concat([french, added])
+    print(f"  Factors extended with {len(added)} ETF-proxy days to {out.index[-1].date()}")
+    return out["mkt"], out["smb"], out["hml"]
 
 
 def _load_ff_etf_proxies() -> tuple[pd.Series, pd.Series, pd.Series]:
