@@ -1,0 +1,78 @@
+name: Pullback paper bot
+
+# Paper only. Checks after every main-bot run (cron-job.org starts those at :00 and :45).
+# Needs its own Alpaca paper account: secrets PULLBACK_ALPACA_KEY and PULLBACK_ALPACA_SECRET.
+on:
+  workflow_run:
+    workflows: ["Trading scan"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run = prices only, no orders. summary = results so far. check = normal check'
+        required: false
+        default: 'dry-run'
+        type: choice
+        options: [dry-run, summary, check]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pullback-bot
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MODE: ${{ inputs.mode || 'check' }}
+      PULLBACK_ALPACA_KEY: ${{ secrets.PULLBACK_ALPACA_KEY }}
+      PULLBACK_ALPACA_SECRET: ${{ secrets.PULLBACK_ALPACA_SECRET }}
+    steps:
+      - name: Is it set up, and is it a weekday in market hours?
+        id: gate
+        run: |
+          go=yes; hm=$(TZ=America/New_York date +%H%M); day=$(TZ=America/New_York date +%u)
+          if [ "$MODE" = check ]; then
+            if [ -z "$PULLBACK_ALPACA_KEY" ] || [ -z "$PULLBACK_ALPACA_SECRET" ]; then go=no; echo "Waiting for the two PULLBACK secrets."; fi
+            if [ "$day" -gt 5 ] || [ "$hm" -lt 0930 ] || [ "$hm" -ge 1600 ]; then go=no; echo "Market closed."; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.go == 'yes'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - if: steps.gate.outputs.go == 'yes'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.gate.outputs.go == 'yes'
+        run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
+      - name: Run
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # the main bot's keys are passed for a dry run only, which reads prices and nothing else
+          ALPACA_API_KEY: ${{ inputs.mode == 'dry-run' && secrets.ALPACA_API_KEY || '' }}
+          ALPACA_SECRET_KEY: ${{ inputs.mode == 'dry-run' && secrets.ALPACA_SECRET_KEY || '' }}
+        run: |
+          set -o pipefail
+          case "$MODE" in
+            dry-run) python -W ignore pullback_bot.py --dry-run ;;
+            summary) python -W ignore pullback_bot.py --summary ;;
+            *)       python -W ignore pullback_bot.py ;;
+          esac | tee out.txt
+          cat out.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the trade log
+        if: always() && steps.gate.outputs.go == 'yes' && (inputs.mode || 'check') == 'check'
+        run: |
+          [ -f pullback_log.json ] || exit 0
+          git config user.name "Pullback Bot"; git config user.email "bot@trading"
+          git add pullback_log.json
+          git diff --staged --quiet && exit 0
+          git commit -qm "Update pullback log [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
