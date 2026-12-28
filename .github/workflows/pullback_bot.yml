@@ -1,6 +1,7 @@
 name: Pullback paper bot
 
-# Paper only. Checks after every main-bot run (cron-job.org starts those at :00 and :45).
+# Paper only. Starts after every main-bot run (cron-job.org starts those at :00 and :45). The run that
+# starts on the hour checks again after 15 and 30 minutes, so there is a check about every 15 minutes.
 # Needs its own Alpaca paper account: secrets PULLBACK_ALPACA_KEY and PULLBACK_ALPACA_SECRET.
 on:
   workflow_run:
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 45
     env:
       MODE: ${{ inputs.mode || 'check' }}
       PULLBACK_ALPACA_KEY: ${{ secrets.PULLBACK_ALPACA_KEY }}
@@ -64,7 +65,20 @@ jobs:
             dry-run) python -W ignore pullback_bot.py --dry-run ;;
             compare-data) python -W ignore data_source_check.py ;;
             summary) python -W ignore pullback_bot.py --summary ;;
-            *)       python -W ignore pullback_bot.py ;;
+            *)
+              git config user.name "Pullback Bot"; git config user.email "bot@trading"
+              n=1; [ "$(date +%-M)" -lt 14 ] && n=3; bad=0
+              for i in $(seq 1 $n); do
+                began=$(date +%s); echo "--- check $i of $n, $(TZ=America/New_York date +%H:%M) New York"
+                python -W ignore pullback_bot.py || bad=1
+                if [ -f pullback_log.json ]; then
+                  git add pullback_log.json
+                  git diff --staged --quiet || git commit -qm "Update pullback log [skip ci]"
+                  git pull -q --rebase origin main && git push -q origin HEAD:main || echo "log not saved yet, will retry"
+                fi
+                [ "$i" -lt "$n" ] && sleep $(( 900 - ($(date +%s) - began) ))
+              done
+              [ "$bad" = 0 ] ;;
           esac | tee out.txt
           cat out.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Save the trade log
@@ -73,7 +87,6 @@ jobs:
           [ -f pullback_log.json ] || exit 0
           git config user.name "Pullback Bot"; git config user.email "bot@trading"
           git add pullback_log.json
-          git diff --staged --quiet && exit 0
-          git commit -qm "Update pullback log [skip ci]"
+          git diff --staged --quiet || git commit -qm "Update pullback log [skip ci]"
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
           exit 1

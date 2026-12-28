@@ -27,6 +27,17 @@ class Market:
         f = [self.mins(a.tz_localize(None).normalize(), s).assign(s=s) for s in syms]; f = pd.concat(f); return f[(f.t >= a) & (f.t <= b)]
 
 
+def use_yahoo(mk, kind="good"):
+    def f(names, now):
+        if kind == "down": raise RuntimeError("Yahoo is down")
+        b = pd.concat([mk.mins(now.tz_localize(None).normalize(), s).assign(s=s) for s in names]); b = b[b.t <= now].copy()     # includes the unfinished minute
+        b.loc[b.t == now.floor("min"), ["o", "h", "l", "c"]] *= 1.5                                                               # which must be ignored
+        if kind == "wrong": b[["o", "h", "l", "c"]] *= .99
+        if kind == "late": b = b[b.t < now - pd.Timedelta(minutes=10)]
+        return b
+    P.yahoo = f
+
+
 class Broker:
     def __init__(self, mk): self.m, self.cashv, self.pos, self.o, self.n = mk, 1e5, {}, [], 0
     def clock(self): d = self.m.now.normalize(); return dict(is_open=True, next_close=(d + pd.Timedelta(hours=16)).isoformat())
@@ -59,7 +70,7 @@ class Broker:
             if len(w): self.fill(o, min(o["stop_price"], w.o.iloc[0]), w.t.iloc[0])
 
 
-def times(d): z = d.tz_localize(NY); return [z + pd.Timedelta(minutes=x) for h in range(9, 16) for x in (h * 60 + 3, h * 60 + 48) if 575 < x < 958]
+def times(d): z = d.tz_localize(NY); return [z + pd.Timedelta(minutes=x) for h in range(9, 16) for x in (h * 60 + 2, h * 60 + 17, h * 60 + 32, h * 60 + 47) if 575 < x < 958]
 
 
 def simulate(mk, first, hook=None):
@@ -77,7 +88,7 @@ def simulate(mk, first, hook=None):
 
 
 def main():
-    os.chdir(tempfile.mkdtemp()); mk = Market(); config.CFG.long_universe = list(mk.D["c"].columns); first = 330
+    os.chdir(tempfile.mkdtemp()); mk = Market(); use_yahoo(mk); config.CFG.long_universe = list(mk.D["c"].columns); first = 330
     ok, lv, adr, ema = B.setups(mk.D, mk.q); mins = {(d, s): mk.mins(d, s) for d, s in B.candidates(mk.D, ok, lv) if d >= mk.days[first]}
     old = P.MAX_POS; P.MAX_POS = 99; cap = P.CAP; P.CAP = .05                # lift the slot limit so every signal can be compared
     bt = W.trades(mk.D, ema, adr, lv, mins, 1.5, "trend"); bk, log = simulate(mk, first); P.MAX_POS, P.CAP = old, cap
@@ -86,7 +97,11 @@ def main():
     gap = np.mean([abs(b[k]["entry"] / a[k].entry - 1) for k in both])
     print(f"Backtest {len(a)} trades, bot {len(b)}, on the same share and day {len(both)}; same exit day {len(exact)}/{len(same)}; entry price differs by {gap:.2%} on average")
     assert len(both) >= .85 * len(a) and len(exact) >= .9 * len(same), ([k for k in a if k not in b][:5], [k for k in same if k not in exact][:5])
-    simulate(mk, first); print("Normal limits: never over 8 positions, never borrowed, one stop per position at every check")
+    d = mk.days[first + 5]; now = times(d)[8]; mk.now = now; nm = list(mk.D["c"].columns); L = {s: {9: np.nan, 21: np.nan} for s in nm}; base = mk.bars(nm, "1Min", (now - pd.Timedelta(hours=1)).isoformat(), (now - pd.Timedelta(minutes=16)).isoformat())
+    for kind in ("good", "down", "wrong", "late"):
+        use_yahoo(mk, kind); x = P.add_live(base, now, nm); age = (now - x.t.max()).total_seconds() / 60; assert (age <= 2) == (kind == "good") and x.c.max() < 1.4 * base.c.max(), kind
+    print("Yahoo working: prices under 2 minutes old. Yahoo down, wrong or late: falls back to the delayed prices"); use_yahoo(mk, "down")
+    simulate(mk, first); use_yahoo(mk); print("Normal limits: never over 8 positions, never borrowed, one stop per position at every check")
 
     lost = []
     def chaos(bk, log, d, i):                                    # lose stops, lose log entries, split a share

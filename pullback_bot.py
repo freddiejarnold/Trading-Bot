@@ -110,12 +110,38 @@ def daily(api, now, extra=()):
     return D, [s for s in names if ok.at[today, s]], {s: {n: lv[n].at[today, s] for n in lv} for s in ok.columns}, adr.loc[today], ema, today
 
 
+def yahoo(names, day):
+    """Today's one-minute bars from Yahoo. Live, and matched the full-market signal 98% of the time (data_source_check.py)."""
+    import yfinance as yf
+    d = yf.download([s.replace(".", "-") for s in names], start=day.strftime("%Y-%m-%d"), end=(day + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                    interval="1m", progress=False, auto_adjust=False, group_by="ticker", threads=False); out = []
+    for s in names:
+        try: x = d[s.replace(".", "-")].dropna(subset=["Close"])
+        except KeyError: continue
+        out.append(pd.DataFrame(dict(s=s, t=x.index.tz_convert("America/New_York"), o=x.Open.values, h=x.High.values, l=x.Low.values, c=x.Close.values)))
+    return pd.concat(out) if out else None
+
+
+def add_live(b, now, names):
+    """Fills the last 15 minutes. A share keeps the delayed data only if Yahoo fails, lags or disagrees with it."""
+    try: y = yahoo(names, now)
+    except Exception as e: y = None; print("Yahoo failed:", str(e)[:100])
+    if y is None: print("Live prices: none, using data 15 minutes old"); return b
+    y = y[y.t + pd.Timedelta(minutes=1) <= now]; out, good = [b], []          # finished minutes only
+    for s, x in y.groupby("s"):
+        m = b[b.s == s]; j = m.merge(x, on="t", suffixes=("", "2"))
+        if len(j) < 5 or (j.c2 / j.c - 1).abs().tail(60).median() > .0005 or now - x.t.max() > pd.Timedelta(minutes=6): continue
+        out.append(x[x.t > m.t.max()]); good.append(s)
+    print(f"Live prices for {len(good)} of {len(names)} shares" + (f", newest {(now - y.t.max()).total_seconds() / 60:.0f} minutes old" if len(y) else ""))
+    return pd.concat(out)
+
+
 def signals(api, now, names, lv):
-    """First dip-and-reclaim of the day per share. Uses full-market data, which free accounts get 15 minutes late."""
+    """First dip-and-reclaim of the day per share. Full-market data up to 15 minutes ago, then Yahoo."""
     if not names: return []
     start = now.normalize() + pd.Timedelta(hours=9, minutes=30); end = now - pd.Timedelta(minutes=16)
     if end <= start: return []
-    b = api.bars(names, "1Min", start.isoformat(), end.isoformat()); out = []
+    b = add_live(api.bars(names, "1Min", start.isoformat(), end.isoformat()), now, names); out = []
     for s, m in b.groupby("s"):
         m = m.sort_values("t").reset_index(drop=True); e = B.find_entries(m, lv[s], LOOSE)
         if e: out.append((m.t[e[0][0]], s, e[0][1]))
