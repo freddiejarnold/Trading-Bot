@@ -220,6 +220,15 @@ if scan_type == "reset_drawdown":
     sys.exit(0)
 
 # ─────────────────────────────────────────────────────────────────────────────
+# STOP CHECK (manual, report only)
+# ─────────────────────────────────────────────────────────────────────────────
+if scan_type == "stop_check":
+    from stops import check_stops, show
+    print("Stop check, report only:")
+    show(check_stops())
+    sys.exit(0)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # FULL SCAN
 # ─────────────────────────────────────────────────────────────────────────────
 if now_utc.weekday() >= 5:
