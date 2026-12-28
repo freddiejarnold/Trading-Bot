@@ -77,9 +77,17 @@ def close_position(ticker: str, reason: str = "signal exit") -> dict:
     except Exception as e:
         print(f"  Warning: could not list orders for {ticker}: {e}")
 
-    # Close the position at market
+    # Close the position at market. Cancelled stops take a moment to release the shares.
+    import time
     try:
-        api.close_position(ticker)
+        for attempt in range(4):
+            time.sleep(2)
+            try:
+                api.close_position(ticker)
+                break
+            except Exception as e:
+                if attempt == 3 or "insufficient" not in str(e).lower():
+                    raise
         print(f"  Closed {ticker}: {reason}")
         _clear_tranche(ticker)
         return {"closed": True, "ticker": ticker, "reason": reason}
@@ -372,7 +380,7 @@ def _execute_alpaca(candidate: dict, size_scalar: float = 1.0) -> dict:
     try:
         order = api.submit_order(
             symbol=ticker, qty=shares, side=alpaca_side,
-            type="market", time_in_force="day",
+            type="market", time_in_force="gtc",   # the stop and target inherit this; as day orders they lapsed at the close
             order_class="bracket",
             stop_loss={"stop_price": str(round(stop, 2))},
             take_profit={"limit_price": str(round(tp, 2))},

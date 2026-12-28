@@ -235,13 +235,27 @@ if now_utc.weekday() >= 5:
     send("⏸ Weekend — no scan")
     sys.exit(0)
 
+# Runs first, so open positions stay protected even when new trades are blocked
+stop_note = ""
+try:
+    from stops import check_stops, show
+    stop_rows = check_stops(apply=True)
+    print("Stop check:"); show(stop_rows)
+    fixed = [r["ticker"] for r in stop_rows if r["state"] == "stop put back"]
+    bad   = [r["ticker"] for r in stop_rows if r["state"].startswith(("NO STOP", "FAILED"))]
+    if fixed: send(f"🛡 Stop put back on {', '.join(fixed)}")
+    if bad:   stop_note = f"\n\n⚠️ No stop on {', '.join(bad)}"
+except Exception as e:
+    stop_note = "\n\n⚠️ Stop check failed"
+    print(f"Stop check failed: {e}")
+
 state  = load_state()
 equity = get_account_value()
 
 ok, reason = check_circuit_breakers(equity, state)
 if not ok:
     print(f"Scan blocked: {reason}")
-    send(f"⛔ Scan blocked: {reason}")
+    send(f"⛔ Scan blocked: {reason}{stop_note}")
     sys.exit(0)
 
 print("Running full market scan...")
@@ -296,7 +310,7 @@ else:
         )
     msg = f"🔍 No trade: _{reason}_{top_str}\n\nOpen positions: {pos_count}"
 
-send(msg)
+send(msg + stop_note)
 print(f"\nResult: {json.dumps(result, indent=2, default=str)}")
 
 record_daily_return(state, state.get("daily_start_equity", equity), equity)

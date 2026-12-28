@@ -13,7 +13,7 @@ on:
         required: false
         default: 'dry-run'
         type: choice
-        options: [dry-run, summary, check]
+        options: [dry-run, summary, check, compare-data]
 
 permissions:
   contents: write
@@ -49,19 +49,20 @@ jobs:
         with:
           python-version: '3.12'
       - if: steps.gate.outputs.go == 'yes'
-        run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
+        run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26" "yfinance>=0.2.40"
       - name: Run
         if: steps.gate.outputs.go == 'yes'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           # the main bot's keys are passed for a dry run only, which reads prices and nothing else
-          ALPACA_API_KEY: ${{ inputs.mode == 'dry-run' && secrets.ALPACA_API_KEY || '' }}
-          ALPACA_SECRET_KEY: ${{ inputs.mode == 'dry-run' && secrets.ALPACA_SECRET_KEY || '' }}
+          ALPACA_API_KEY: ${{ (inputs.mode == 'dry-run' || inputs.mode == 'compare-data') && secrets.ALPACA_API_KEY || '' }}
+          ALPACA_SECRET_KEY: ${{ (inputs.mode == 'dry-run' || inputs.mode == 'compare-data') && secrets.ALPACA_SECRET_KEY || '' }}
         run: |
           set -o pipefail
           case "$MODE" in
             dry-run) python -W ignore pullback_bot.py --dry-run ;;
+            compare-data) python -W ignore data_source_check.py ;;
             summary) python -W ignore pullback_bot.py --summary ;;
             *)       python -W ignore pullback_bot.py ;;
           esac | tee out.txt

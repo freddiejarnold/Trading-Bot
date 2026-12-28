@@ -125,7 +125,7 @@ def check_and_close_positions():
             if order.side == "sell":
                 ticker      = order.symbol
                 exit_price  = float(order.filled_avg_price or 0)
-                exit_reason = "stop" if order.type == "stop" else "take_profit"
+                exit_reason = {"stop": "stop", "limit": "take_profit"}.get(order.type, "signal_exit")
 
                 # Find matching open trade
                 for trade in data["trades"]:
