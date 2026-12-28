@@ -196,6 +196,30 @@ if scan_type == "dual_mom":
     sys.exit(0)
 
 # ─────────────────────────────────────────────────────────────────────────────
+# RESET DRAWDOWN LIMIT (manual only, paper only)
+# The limit is measured from the all-time equity peak, so once hit it blocks every
+# scan until someone resets it. This restarts the measurement from today's equity.
+# ─────────────────────────────────────────────────────────────────────────────
+if scan_type == "reset_drawdown":
+    if cfg.mode != "paper" or "paper-api" not in cfg.alpaca_base_url:
+        print("Refused: the drawdown reset only works on the paper account.")
+        sys.exit(1)
+    state  = load_state()
+    equity = get_account_value()
+    peak   = state.get("peak_equity")
+    ok, reason = check_circuit_breakers(equity, state)
+    print(f"Before: {'not blocked' if ok else reason}")
+    if ok or "Drawdown" not in reason:
+        print("No change made: the drawdown limit is not what is blocking the bot.")
+        sys.exit(0)
+    state["peak_equity"] = equity
+    save_state(state)
+    ok, reason = check_circuit_breakers(equity, state)
+    print(f"After:  {'not blocked' if ok else reason}")
+    send(f"🔄 Drawdown limit reset. Was {(peak - equity) / peak:.1%} below peak; now measured from today's equity.")
+    sys.exit(0)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # FULL SCAN
 # ─────────────────────────────────────────────────────────────────────────────
 if now_utc.weekday() >= 5:
@@ -207,6 +231,7 @@ equity = get_account_value()
 
 ok, reason = check_circuit_breakers(equity, state)
 if not ok:
+    print(f"Scan blocked: {reason}")
     send(f"⛔ Scan blocked: {reason}")
     sys.exit(0)
 

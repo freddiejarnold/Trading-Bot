@@ -28,7 +28,7 @@ on:
         required: false
         default: 'full'
         type: choice
-        options: [full, morning_brief, weekly_review, dual_mom, weekly_exit]
+        options: [full, morning_brief, weekly_review, dual_mom, weekly_exit, reset_drawdown]
 
 jobs:
   scan:
