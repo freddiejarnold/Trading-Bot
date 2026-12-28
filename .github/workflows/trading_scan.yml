@@ -16,6 +16,8 @@ on:
     - cron: '45 18 * * 1-5'   # 2:45 PM ET  (pre-close)
     # ── Weekly review — Sunday 6 PM ET ──
     - cron: '0 22 * * 0'
+    # ── Weekly exit scan — Sunday 23:17 UTC (closes faded or over-held positions) ──
+    - cron: '17 23 * * 0'
     # ── Monthly dual momentum — first Monday 9 AM ET ──
     - cron: '0 13 1-7 * 1'
 
@@ -64,7 +66,7 @@ jobs:
         run: find . -name "*.pyc" -delete && find . -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 
       - name: Run scan
-        run: python run_scan.py --scan_type ${{ github.event.inputs.scan_type || 'full' }}
+        run: python run_scan.py --scan_type ${{ github.event.inputs.scan_type || (github.event.schedule == '17 23 * * 0' && 'weekly_exit') || 'full' }}
         env:
           ALPACA_API_KEY:     ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY:  ${{ secrets.ALPACA_SECRET_KEY }}
@@ -73,7 +75,7 @@ jobs:
           ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
-          SCAN_TYPE:               ${{ github.event.inputs.scan_type || 'full' }}
+          SCAN_TYPE:               ${{ github.event.inputs.scan_type || (github.event.schedule == '17 23 * * 0' && 'weekly_exit') || 'full' }}
           DASHBOARD_ARTIFACT_ID:   ${{ secrets.DASHBOARD_ARTIFACT_ID }}
 
       - name: Save state files

@@ -68,9 +68,12 @@ def _load_trade_log() -> list:
         return []
     try:
         with open(path) as f:
-            return json.load(f)
+            data = json.load(f)
     except Exception:
         return []
+    # logger.py stores {"trades": [...], "regime": [...]}; older logs were a plain list
+    trades = data.get("trades", []) if isinstance(data, dict) else data
+    return [t for t in trades if isinstance(t, dict)]
 
 
 def _entry_date(ticker: str, trade_log: list) -> datetime.date | None:
@@ -83,7 +86,7 @@ def _entry_date(ticker: str, trade_log: list) -> datetime.date | None:
         return None
     dates = []
     for t in entries:
-        ts = t.get("entry_time") or t.get("timestamp") or t.get("date")
+        ts = t.get("entry_date") or t.get("entry_time") or t.get("timestamp") or t.get("date")
         if ts:
             try:
                 if "T" in str(ts):
