@@ -14,7 +14,7 @@ NY = "America/New_York"
 
 def yahoo(syms, start, end):
     import yfinance as yf
-    d = yf.download([s.replace(".", "-") for s in syms], start=start, end=end, interval="1m", progress=False, auto_adjust=False, group_by="ticker", threads=True)
+    d = yf.download([s.replace(".", "-") for s in syms], start=start, end=end, interval="1m", progress=False, auto_adjust=False, group_by="ticker", threads=False)
     out = []
     for s in syms:
         try: x = d[s.replace(".", "-")].dropna(subset=["Close"])
@@ -34,8 +34,7 @@ def main(days=20):
     q = D["c"]["QQQ"].dropna(); D = {k: v.drop(columns="QQQ").reindex(q.index) for k, v in D.items()}; ok, lv, adr, _ = B.setups(D, q)
     use = [d for d in q.index[-days:] if d < now.tz_localize(None).normalize()]; res = {"IEX (Alpaca)": [], "Yahoo": []}; got = {k: 0 for k in res}; want = 0
     for d in use:
-        S = [s for s in ok.columns if ok.at[d, s]]
-        if not S: continue
+        S = [s for s in ok.columns if np.isfinite(lv[21].at[d, s])]      # every share, set up or not: this tests the data, not the rule
         z = lambda hm: pd.Timestamp(f"{d.date()} {hm}", tz=NY).isoformat(); a = sip.bars(S, "1Min", z("09:30"), z("15:59"))
         src = {"IEX (Alpaca)": iex.bars(S, "1Min", z("09:30"), z("15:59"))}
         try: src["Yahoo"] = yahoo(S, d.strftime("%Y-%m-%d"), (d + pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
