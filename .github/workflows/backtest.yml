@@ -1,0 +1,39 @@
+name: Small-cap filter backtest
+
+# Manual only. Places no orders, uses no secrets and cannot change the repo.
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Years of history'
+        required: false
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install "yfinance>=0.2.40" "pandas>=2.0" "numpy>=1.26"
+      - name: Self-test
+        run: python small_cap_filter_backtest.py --selftest
+      - name: Backtest
+        env:
+          YEARS: ${{ inputs.years }}
+        run: |
+          set -o pipefail
+          python small_cap_filter_backtest.py --years "$YEARS" | tee report.txt
+          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: small-cap-filter-results
+          path: |
+            report.txt
+            small_cap_filter_results.json
