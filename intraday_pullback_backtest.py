@@ -245,11 +245,9 @@ def selftest():
     print("\nSelf-test passed.")
 
 
-def main():
-    a = argparse.ArgumentParser(); a.add_argument("--years", type=int, default=5); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
-    if a.selftest: return selftest()
+def load(years):
     from config import CFG
-    api = Alpaca(); end = pd.Timestamp.now(tz="America/New_York").normalize(); start = end - pd.DateOffset(years=a.years)
+    api = Alpaca(); end = pd.Timestamp.now(tz="America/New_York").normalize(); start = end - pd.DateOffset(years=years)
     warm = (start - pd.DateOffset(days=330)).strftime("%Y-%m-%d"); stop = (end - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     print("Downloading daily bars..."); D = daily_panel(api.bars(CFG.long_universe + ["QQQ"], "1Day", warm, stop)); qqq = D["c"]["QQQ"].dropna()
     D = {k: v.drop(columns="QQQ").reindex(qqq.index) for k, v in D.items()}
@@ -265,6 +263,13 @@ def main():
             if len(m) >= 200: mins[(d, s)] = m.sort_values("t").reset_index(drop=True)
         if n % 200 == 0: print(f"  {n}/{len(by)} dates, {time.time() - T:.0f}s", flush=True)
     miss = 1 - len(mins) / max(len(cand), 1); print(f"Minute bars found for {len(mins)} share-days ({miss:.1%} missing)")
+    return D, mins, ok, lv, adr, ema, qqq
+
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument("--years", type=int, default=5); a.add_argument("--selftest", action="store_true"); a = a.parse_args()
+    if a.selftest: return selftest()
+    D, mins, ok, lv, adr, ema, qqq = load(a.years)
     out = report(D, mins, ok, lv, adr, ema, qqq)
     print("\nCaution: today's list of successful shares was applied to the past, which flatters every return here. "
           "Stops are assumed to fill at the stop price unless the share gaps through it.")

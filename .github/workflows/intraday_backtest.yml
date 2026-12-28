@@ -8,6 +8,12 @@ on:
         description: 'Years of history'
         required: false
         default: '5'
+      version:
+        description: 'tight = stop at the day low, wide = stop based on daily range'
+        required: false
+        default: 'wide'
+        type: choice
+        options: [wide, tight]
 
 permissions:
   contents: read
@@ -23,19 +29,22 @@ jobs:
           python-version: '3.12'
       - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
       - name: Self-test
-        run: python intraday_pullback_backtest.py --selftest
+        env:
+          SCRIPT: ${{ inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
+        run: python -W ignore "$SCRIPT" --selftest
       - name: Backtest
         env:
           YEARS: ${{ inputs.years }}
+          SCRIPT: ${{ inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
           set -o pipefail
-          python -W ignore intraday_pullback_backtest.py --years "$YEARS" | tee report.txt
+          python -W ignore "$SCRIPT" --years "$YEARS" | tee report.txt
           { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: intraday-pullback-results
           path: |
             report.txt
-            intraday_pullback_results.json
+            intraday_pullback*_results.json
