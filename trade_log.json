@@ -56,29 +56,52 @@
       "shares": 24,
       "risk_dollars": 780.96,
       "entry_date": "2026-12-29",
-      "status": "open",
+      "status": "closed",
       "mode": "paper",
       "port_weight": 1.0,
       "primary_score": 0.0892,
       "tt_conditions": 5,
+      "pnl": 30.83,
+      "r_multiple": 0.039,
+      "exit_price": 481.624634,
+      "exit_date": "2026-12-29",
+      "exit_reason": "signal_exit",
+      "created_at": "2026-12-29T14:46:33.193490",
+      "closed_at": "2026-12-29T15:01:56.063904"
+    },
+    {
+      "id": "trade_20261229_150156",
+      "ticker": "PANW",
+      "side": "long",
+      "entry": 505.33,
+      "stop": 484.1,
+      "take_profit": 537.17,
+      "shares": 23,
+      "risk_dollars": 488.29,
+      "entry_date": "2026-12-29",
+      "status": "open",
+      "mode": "paper",
+      "port_weight": 1.0,
+      "primary_score": 0.0702,
+      "tt_conditions": 9,
       "pnl": null,
       "r_multiple": null,
       "exit_price": null,
       "exit_date": null,
       "exit_reason": null,
-      "created_at": "2026-12-29T14:46:33.193490"
+      "created_at": "2026-12-29T15:01:56.222065"
     }
   ],
   "regime": [
     {
       "date": "2026-12-29",
       "market_state_ok": true,
-      "vix_rank": 19.8,
+      "vix_rank": 17.9,
       "vix_secondary_block": false,
       "n_long_candidates": 3,
       "n_short_candidates": 1,
       "size_scalar": 1.0,
-      "timestamp": "2026-12-29T14:46:33.193066"
+      "timestamp": "2026-12-29T15:01:56.221371"
     },
     {
       "date": "2026-12-28",
@@ -261,5 +284,5 @@
       "timestamp": "2026-10-12T23:43:12.994822"
     }
   ],
-  "last_updated": "2026-12-29T14:46:33.193492"
+  "last_updated": "2026-12-29T15:01:56.222069"
 }
