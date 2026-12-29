@@ -9,11 +9,11 @@ on:
         required: false
         default: '5'
       version:
-        description: 'tight = stop at the day low, wide = stop based on daily range'
+        description: 'tight = stop at the day low, wide = stop based on daily range, universe = wide rule on many more shares'
         required: false
         default: 'wide'
         type: choice
-        options: [wide, tight]
+        options: [wide, tight, universe]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ permissions:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,12 +30,12 @@ jobs:
       - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
       - name: Self-test
         env:
-          SCRIPT: ${{ inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
+          SCRIPT: ${{ inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
         run: python -W ignore "$SCRIPT" --selftest
       - name: Backtest
         env:
           YEARS: ${{ inputs.years }}
-          SCRIPT: ${{ inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
+          SCRIPT: ${{ inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
@@ -48,3 +48,5 @@ jobs:
           path: |
             report.txt
             intraday_pullback*_results.json
+            universe_results.json
+            universe_trades.csv
