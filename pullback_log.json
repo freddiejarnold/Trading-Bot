@@ -1,5 +1,26 @@
 {
  "rule": "stop 1.5 daily ranges, sell after a close below the 21 day EMA",
  "peak": 100000.0,
- "trades": []
+ "trades": [
+  {
+   "s": "LDOS",
+   "status": "open",
+   "day": "2026-12-29",
+   "signal": "09:46",
+   "ema": 9,
+   "entry": 139.87,
+   "stop": 133.52,
+   "weight": 0.0671
+  },
+  {
+   "s": "DUOL",
+   "status": "open",
+   "day": "2026-12-29",
+   "signal": "09:49",
+   "ema": 9,
+   "entry": 171.14,
+   "stop": 157.84,
+   "weight": 0.0377
+  }
+ ]
 }
