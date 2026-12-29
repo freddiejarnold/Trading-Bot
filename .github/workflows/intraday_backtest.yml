@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
+      - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26" "yfinance>=0.2.40" ta scipy
       - name: Self-test
         env:
           SCRIPT: ${{ inputs.version == 'main-bot' && 'momentum_universe_test.py' || inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
