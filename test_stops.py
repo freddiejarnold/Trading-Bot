@@ -28,4 +28,6 @@ s, x = run(100, open_=[parent]); assert s == "protected" and not x.sent and not 
 s, x = run(100, open_=[leg("4")]); assert s == "stop put back" and x.gone == [1] and x.sent[0]["qty"] == 10
 s, x = run(100, apply=False); assert "can be put back" in s and not x.sent
 s, x = run(100, fail=True); assert s.startswith("FAILED")
+x = Api(100); x.hist[0].legs[0].status, x.hist[0].legs[1].status = "new", "held"; [setattr(l, "qty", "10") for l in x.hist[0].legs]; x.o = [N(id=3, symbol="X", side="sell", qty="10", stop_price=None, type="limit", status="new", legs=None)]
+assert stops.check_stops(True, x)[0]["state"] == "protected" and not x.sent and not x.gone      # a fresh trade's attached stop is recognised
 print("Stop tests passed")

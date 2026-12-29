@@ -43,6 +43,15 @@ def original_levels(api, ticker, side):
     return None, None, None, []
 
 
+def attached(api, ticker, side):
+    """Shares covered by stops still attached to entry orders. Alpaca marks these "held" and leaves them off the open list."""
+    n = 0
+    for o in api.list_orders(status="all", symbols=[ticker], limit=200, nested=True, direction="desc"):
+        if o.side == ("buy" if side == "long" else "sell") and _f(o.filled_qty):
+            n += sum(int(float(l.qty)) for l in getattr(o, "legs", None) or [] if _f(l.stop_price) and l.status in ("held", "new", "accepted"))
+    return n
+
+
 def check_stops(apply=False, api=None):
     """Returns one row per position. With apply=True, puts back missing stops."""
     api = api or _api(); rows = []
@@ -52,6 +61,7 @@ def check_stops(apply=False, api=None):
         mine = [o for o in orders if o.symbol == p.symbol and o.side == exit_side and o.status not in ("canceled", "expired", "filled", "rejected", "replaced")]
         covered = sum(int(float(o.qty)) for o in mine if _f(o.stop_price)); row = dict(ticker=p.symbol, side=side, qty=qty, entry=float(p.avg_entry_price), price=price)
         rows.append(row)
+        if covered < qty: covered = max(covered, attached(api, p.symbol, side))
         if covered >= qty: row["state"] = "protected"; continue
         if any(o.type == "market" for o in mine): row["state"] = "closing"; continue
         stop, tp, day, legs = original_levels(api, p.symbol, side); row.update(stop=stop, target=tp, opened=day, old_orders=legs, covered=covered)
