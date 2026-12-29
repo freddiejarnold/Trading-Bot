@@ -9,11 +9,11 @@ on:
         required: false
         default: '5'
       version:
-        description: 'tight = stop at the day low, wide = stop based on daily range, universe = wide rule on many more shares'
+        description: 'tight = stop at the day low, wide = stop based on daily range, universe = wide rule on many more shares, main-bot = the main momentum strategy'
         required: false
         default: 'wide'
         type: choice
-        options: [wide, tight, universe]
+        options: [wide, tight, universe, main-bot]
 
 permissions:
   contents: read
@@ -30,12 +30,12 @@ jobs:
       - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26"
       - name: Self-test
         env:
-          SCRIPT: ${{ inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
+          SCRIPT: ${{ inputs.version == 'main-bot' && 'momentum_universe_test.py' || inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
         run: python -W ignore "$SCRIPT" --selftest
       - name: Backtest
         env:
           YEARS: ${{ inputs.years }}
-          SCRIPT: ${{ inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
+          SCRIPT: ${{ inputs.version == 'main-bot' && 'momentum_universe_test.py' || inputs.version == 'universe' && 'universe_test.py' || inputs.version == 'tight' && 'intraday_pullback_backtest.py' || 'intraday_pullback_wide.py' }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
@@ -50,3 +50,4 @@ jobs:
             intraday_pullback*_results.json
             universe_results.json
             universe_trades.csv
+            momentum_universe_results.json
