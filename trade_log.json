@@ -90,18 +90,40 @@
       "exit_date": null,
       "exit_reason": null,
       "created_at": "2026-12-29T15:01:56.222065"
+    },
+    {
+      "id": "trade_20261229_154651",
+      "ticker": "DXCM",
+      "side": "long",
+      "entry": 81.69,
+      "stop": 79.04,
+      "take_profit": 85.66,
+      "shares": 146,
+      "risk_dollars": 386.9,
+      "entry_date": "2026-12-29",
+      "status": "open",
+      "mode": "paper",
+      "port_weight": 1.0,
+      "primary_score": 0.0659,
+      "tt_conditions": 8,
+      "pnl": null,
+      "r_multiple": null,
+      "exit_price": null,
+      "exit_date": null,
+      "exit_reason": null,
+      "created_at": "2026-12-29T15:46:51.901064"
     }
   ],
   "regime": [
     {
       "date": "2026-12-29",
       "market_state_ok": true,
-      "vix_rank": 17.9,
+      "vix_rank": 18.7,
       "vix_secondary_block": false,
       "n_long_candidates": 3,
       "n_short_candidates": 1,
       "size_scalar": 1.0,
-      "timestamp": "2026-12-29T15:01:56.221371"
+      "timestamp": "2026-12-29T15:46:51.900414"
     },
     {
       "date": "2026-12-28",
@@ -284,5 +306,5 @@
       "timestamp": "2026-10-12T23:43:12.994822"
     }
   ],
-  "last_updated": "2026-12-29T15:01:56.222069"
+  "last_updated": "2026-12-29T15:46:51.901067"
 }
