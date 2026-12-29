@@ -41,6 +41,16 @@
    "entry": 342.662121,
    "stop": 333.6,
    "weight": 0.1132
+  },
+  {
+   "s": "AMD",
+   "status": "open",
+   "day": "2026-12-29",
+   "signal": "13:56",
+   "ema": 9,
+   "entry": 476.705,
+   "stop": 439.76,
+   "weight": 0.0382
   }
  ],
  "start": [
