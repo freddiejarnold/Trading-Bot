@@ -16,7 +16,7 @@ on:
     - cron: '45 18 * * 1-5'   # 2:45 PM ET  (pre-close)
     # ── Weekly review — Sunday 6 PM ET ──
     - cron: '0 22 * * 0'
-    # ── Weekly exit scan — Sunday 23:17 UTC (closes faded or over-held positions) ──
+    # ── Weekly exit summary — Sunday 23:17 UTC (the exit check itself runs daily, in the first scan after the open) ──
     - cron: '17 23 * * 0'
     # ── Monthly dual momentum — first Monday 9 AM ET ──
     - cron: '0 13 1-7 * 1'
@@ -99,4 +99,5 @@ jobs:
           git config user.email "bot@trading"
           git add trade_log.json || true
           git diff --staged --quiet || git commit -m "Update trade log [skip ci]"
-          git push || true
+          for i in 1 2 3 4; do git pull -q --rebase --autostash origin main && git push -q origin HEAD:main && exit 0; sleep 4; done
+          echo "::warning::trade log not saved"

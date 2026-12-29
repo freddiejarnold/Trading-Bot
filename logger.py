@@ -129,6 +129,9 @@ def check_and_close_positions():
 
                 # Find matching open trade
                 for trade in data["trades"]:
+                    # a sale from before this trade belongs to an earlier one (this once closed ARM by mistake)
+                    if str(order.filled_at)[:19] <= str(trade.get("created_at", ""))[:19].replace("T", str(order.filled_at)[10:11]):
+                        continue
                     if trade["ticker"] == ticker and trade["status"] == "open":
                         entry  = trade["entry"]
                         shares = trade["shares"]

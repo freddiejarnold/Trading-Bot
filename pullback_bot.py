@@ -130,8 +130,8 @@ def add_live(b, now, names):
     y = y[y.t + pd.Timedelta(minutes=1) <= now]; out, good = [b], []          # finished minutes only
     for s, x in y.groupby("s"):
         m = b[b.s == s]; j = m.merge(x, on="t", suffixes=("", "2"))
-        if len(j) < 5 or (j.c2 / j.c - 1).abs().tail(60).median() > .0005 or now - x.t.max() > pd.Timedelta(minutes=6): continue
-        out.append(x[x.t > m.t.max()]); good.append(s)
+        if len(j) < min(5, len(m)) or (len(j) and (j.c2 / j.c - 1).abs().tail(60).median() > .0005) or now - x.t.max() > pd.Timedelta(minutes=6): continue
+        out.append(x[x.t > m.t.max()] if len(m) else x); good.append(s)
     print(f"Live prices for {len(good)} of {len(names)} shares" + (f", newest {(now - y.t.max()).total_seconds() / 60:.0f} minutes old" if len(y) else ""))
     return pd.concat(out)
 
@@ -179,7 +179,7 @@ def check(bk, api, now, log):
     if not clock["is_open"]: print("Market closed."); return
     left = (pd.Timestamp(clock["next_close"]) - now).total_seconds() / 60; today = str(now.date())
     acc = bk.account()
-    equity, cash = float(acc["equity"]), float(acc["cash"]); log["peak"] = max(log["peak"] or 0, equity)
+    equity, cash = float(acc["equity"]), float(acc["cash"]); log["peak"] = max(log["peak"] or 0, equity); log.setdefault("start", [today, equity])
     held, orders = bk.positions(), bk.open_orders(); live = [t for t in log["trades"] if t["status"] == "open"]
 
     # 0. put back any trade the log lost, and refuse to share an account with another bot
@@ -259,10 +259,28 @@ def summary(log):
             f"Won {np.mean(r > 0):.0%} (backtest 33%). Worst {r.min():+.1f}R. Open: {', '.join(o) or 'none'}.")
 
 
+def versus_holding(log, close, equity):
+    """Is the bot beating simply holding the same shares? close: daily closes of the 66, up to today."""
+    w = (1 + close.pct_change(fill_method=None).mean(axis=1).fillna(0)).cumprod(); at = lambda d: w[w.index <= pd.Timestamp(d)].iloc[-1]
+    msg = ""
+    if log.get("start"):
+        d, e0 = log["start"]; msg = f" Since {d} the account has made {equity / e0 - 1:+.1%}; holding the same 66 shares made {w.iloc[-1] / at(d) - 1:+.1%}."
+    x = [t["exit"] / t["entry"] - 1 - (at(t["exit_day"]) / at(t["day"]) - 1) for t in log["trades"] if t["status"] == "closed"]
+    if x: msg += f" Closed trades beat holding those shares over the same days by {np.mean(x):+.2%} each on average."
+    return msg
+
+
+def compare(bk, api, log, now):
+    from config import CFG
+    try:
+        d = api.bars(CFG.long_universe, "1Day", (pd.Timestamp((log.get("start") or [str(now.date())])[0]) - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), (now - pd.Timedelta(minutes=16)).isoformat())
+        return versus_holding(log, B.daily_panel(d)["c"], float(bk.account()["equity"]))
+    except Exception as e: print("Comparison not available:", str(e)[:120]); return ""
+
+
 def main():
     a = argparse.ArgumentParser(); a.add_argument("--dry-run", action="store_true"); a.add_argument("--summary", action="store_true"); a.add_argument("--connect", action="store_true"); a = a.parse_args()
     log = load()
-    if a.summary: tell(summary(log)); return
     now = pd.Timestamp.now(tz="America/New_York")
     if a.dry_run:
         api = B.Alpaca(); D, names, lv, adr, ema, day = daily(api, now); print(f"Last completed day {D['c'].index[-2].date()}. {len(names)} shares set up: {', '.join(names) or 'none'}")
@@ -274,12 +292,13 @@ def main():
     if a.connect:                               # read only: do the keys work, and is it the right account?
         bk = Broker(key.strip(), sec.strip()); acc = bk.account(); print(f"Connected to paper account ending {acc['account_number'][-4:]}: equity ${float(acc['equity']):,.0f}, {len(bk.positions())} positions, {len(bk.open_orders())} open orders, blocked: {acc['trading_blocked']}")
         now = pd.Timestamp.now(tz="America/New_York"); d = B.Alpaca().bars(["QQQ"], "1Day", (now - pd.Timedelta(days=10)).isoformat(), (now - pd.Timedelta(minutes=20)).isoformat()); print(f"Price data works, newest day {d.t.max().date()}. No orders sent."); return
+    if a.summary: tell(summary(log) + compare(Broker(key, sec), B.Alpaca(), log, now)); return
     n0 = sum(t["status"] == "closed" for t in log["trades"])
     try: check(Broker(key, sec), B.Alpaca(), now, log)
     except Exception as e: tell(f"Check failed: {type(e).__name__}: {str(e)[:200]}"); raise
     finally: save(log)
     n1 = sum(t["status"] == "closed" for t in log["trades"])
-    if n1 // 25 > n0 // 25: tell(summary(log))
+    if n1 // 25 > n0 // 25: tell(summary(log) + compare(Broker(key, sec), B.Alpaca(), log, now))
 
 
 if __name__ == "__main__":

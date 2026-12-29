@@ -274,6 +274,23 @@ except Exception as e:
     print(f"Stop check failed: {e}")
 
 state  = load_state()
+
+# Daily exit check: once a day while the market is open, even when new trades are blocked
+today = str(date.today())
+if state.get("exits_day") != today:
+    state["exits_day"], state["exits_done"], state["exited_today"] = today, False, []
+if not state["exits_done"]:
+    try:
+        from executor import _get_alpaca
+        if _get_alpaca().get_clock().is_open:
+            from exit_scan import run_exit_scan
+            done = run_exit_scan(weekly=False)
+            state["exited_today"] += [e["ticker"] for e in done["exits"]]
+            state["exits_done"] = "error" not in done
+    except Exception as e:
+        print(f"Exit check failed, will retry at the next scan: {e}")
+    save_state(state)
+
 equity = get_account_value()
 
 ok, reason = check_circuit_breakers(equity, state)
@@ -299,6 +316,10 @@ if not regime["market_state_ok"]:
 
 # Check if any bracket orders closed since last scan
 check_and_close_positions()
+
+# A share sold by today's exit check is not bought back the same day
+for side in ("long", "short"):
+    scan[side] = [c for c in scan[side] if c["ticker"] not in state.get("exited_today", [])]
 
 # Deterministic order selection
 best   = pick_best_candidate(scan)
