@@ -260,7 +260,7 @@ def summary(log):
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--dry-run", action="store_true"); a.add_argument("--summary", action="store_true"); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument("--dry-run", action="store_true"); a.add_argument("--summary", action="store_true"); a.add_argument("--connect", action="store_true"); a = a.parse_args()
     log = load()
     if a.summary: tell(summary(log)); return
     now = pd.Timestamp.now(tz="America/New_York")
@@ -270,7 +270,10 @@ def main():
         print("Dry run: no account was read and no order was sent."); return
     key, sec = os.environ.get("PULLBACK_ALPACA_KEY"), os.environ.get("PULLBACK_ALPACA_SECRET")
     if not key or not sec: print("Not set up yet: add PULLBACK_ALPACA_KEY and PULLBACK_ALPACA_SECRET in the repo's secrets."); return
-    os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"] = key, sec
+    key, sec = key.strip(), sec.strip(); os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"] = key, sec
+    if a.connect:                               # read only: do the keys work, and is it the right account?
+        bk = Broker(key.strip(), sec.strip()); acc = bk.account(); print(f"Connected to paper account ending {acc['account_number'][-4:]}: equity ${float(acc['equity']):,.0f}, {len(bk.positions())} positions, {len(bk.open_orders())} open orders, blocked: {acc['trading_blocked']}")
+        now = pd.Timestamp.now(tz="America/New_York"); d = B.Alpaca().bars(["QQQ"], "1Day", (now - pd.Timedelta(days=10)).isoformat(), (now - pd.Timedelta(minutes=20)).isoformat()); print(f"Price data works, newest day {d.t.max().date()}. No orders sent."); return
     n0 = sum(t["status"] == "closed" for t in log["trades"])
     try: check(Broker(key, sec), B.Alpaca(), now, log)
     except Exception as e: tell(f"Check failed: {type(e).__name__}: {str(e)[:200]}"); raise

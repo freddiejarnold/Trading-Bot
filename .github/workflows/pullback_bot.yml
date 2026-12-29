@@ -14,7 +14,7 @@ on:
         required: false
         default: 'dry-run'
         type: choice
-        options: [dry-run, summary, check, compare-data]
+        options: [dry-run, summary, check, compare-data, connect]
 
 permissions:
   contents: write
@@ -64,6 +64,7 @@ jobs:
           case "$MODE" in
             dry-run) python -W ignore pullback_bot.py --dry-run ;;
             compare-data) python -W ignore data_source_check.py ;;
+            connect) python -W ignore pullback_bot.py --connect ;;
             summary) python -W ignore pullback_bot.py --summary ;;
             *)
               git config user.name "Pullback Bot"; git config user.email "bot@trading"
