@@ -239,7 +239,7 @@ def pick_best_candidate(candidates: dict) -> dict | None:
                 continue
 
             # Condition 4: tranche limit
-            tranches = _get_tranche_count(ticker, open_positions)
+            tranches = max(_get_tranche_count(ticker, open_positions), 1)   # it is held, so at least one
             if tranches >= CFG.max_tranches:
                 print(f"  {ticker}: pyramid skipped — max tranches ({CFG.max_tranches}) reached")
                 continue

@@ -93,7 +93,7 @@ class BotConfig:
 
     # ── Pyramiding / position building ────────────────────────────────────────────
     # Controlled adding to winning positions (Livermore / Van Tharp pyramid rules)
-    max_tranches:           int   = 3      # max entries per ticker (initial + 2 add-ons)
+    max_tranches:           int   = 1      # add-ons off 29 Dec 2026: untested, and they took positions past the 15% cap
     max_ticker_risk_pct:    float = 0.03   # max 3% total portfolio risk per ticker
     max_ticker_notional_pct: float = 0.15  # max 15% notional allocation per ticker
     # Each add-on halves the risk: 1% → 0.5% → 0.25%
