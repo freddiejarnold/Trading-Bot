@@ -151,15 +151,20 @@ def vix_half(idx):
     except Exception as e: print("VIX not available, full size used:", str(e)[:80]); return pd.Series(False, idx)
 
 
-def main():
+def load():
     from config import CFG
     api = U.Api(); T = time.time(); end = pd.Timestamp.now(tz="America/New_York").normalize().isoformat(); old = list(CFG.long_universe); A = api.assets(); syms = sorted(set(A) | set(old))
     m = api.many(syms, "1Month", "2016-01-01", end, 400); m["day"] = m.t.dt.tz_localize(None).dt.normalize(); m["dv"] = m.v * m.vw; dv, mc = (m.pivot_table(index="day", columns="s", values=k, aggfunc="last").sort_index() for k in ("dv", "c"))
     late = dv.index >= "2019-09-01"; top = (dv.rolling(3, min_periods=3).mean().where(mc > 10).rank(axis=1, ascending=False) <= 500)[late]; use = sorted(set(top.columns[top.any()]) | set(old)); print(f"{len(syms)} possible shares, {len(use)} were in the top 500 at some point since late 2019, {time.time() - T:.0f}s", flush=True)
     d = api.many(use + ["SPY", "IWM", "IVE", "IVW"], "1Day", "2016-01-01", end, 60); D = B.daily_panel(d); ix = ["SPY", "IWM", "IVE", "IVW"]; days = D["c"]["SPY"].dropna().index; px = D["c"][ix].reindex(days); D = {k: v.drop(columns=ix).reindex(days) for k, v in D.items()}
     print(f"Daily prices for {D['c'].shape[1]} shares, {days[0].date()} to {days[-1].date()}, {(D['c'].apply(lambda x: x.last_valid_index()) < days[-10]).sum()} later delisted, {time.time() - T:.0f}s", flush=True)
-    S = signals_all(D, px.SPY, factors(px)); half = vix_half(days); L = {"your 66": pd.DataFrame({s: s in old for s in D["c"]}, days)}
+    F = factors(px); L = {"your 66": pd.DataFrame({s: s in old for s in D["c"]}, days)}
     for n in SIZES: L[f"top {n}"] = U.members(dv, mc, days, n).reindex(columns=D["c"].columns, fill_value=False)
+    return D, px, F, L, T
+
+
+def main():
+    D, px, F, L, T = load(); days = px.index; S = signals_all(D, px.SPY, F); half = vix_half(days)
     print("Shares passing the filters on an average day:", {k: round(float((S["ok"] & v).iloc[1009:].sum(axis=1).mean())) for k, v in L.items()}); print("Test period:", days[1009].date(), "to", days[-1].date()); g, s, dd = stats(px.SPY.iloc[1009:]); print(f"S&P 500 fund over the test: {g:.1%} a year, Sharpe {s:.2f}, worst fall {dd:.1%}")
     v, res = score_all(D, S, L, half, "top 300"); json.dump(dict(verdict=v, results=res), open("momentum_universe_results.json", "w"), indent=1, default=float); print(f"Done in {time.time() - T:.0f}s")
 
