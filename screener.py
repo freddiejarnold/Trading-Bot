@@ -177,7 +177,7 @@ def run_full_scan() -> dict:
     position_state = load_position_state()
 
     long_scored  = _score_universe(CFG.long_universe,  "long",  mkt, smb, hml, spy_df, position_state)
-    short_scored = _score_universe(CFG.short_universe, "short", mkt, smb, hml, spy_df, position_state)
+    short_scored = [] if CFG.direction == "long" else _score_universe(CFG.short_universe, "short", mkt, smb, hml, spy_df, position_state)
 
     # ── Cross-sectional ranking (this is where CS momentum is implemented) ────
     long_scored  = _rank_side(long_scored,  "long")

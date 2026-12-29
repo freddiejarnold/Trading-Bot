@@ -9,7 +9,7 @@ from typing import Literal
 class BotConfig:
     # ── Mode ─────────────────────────────────────────────────────────────────
     mode: Literal["virtual", "paper", "live"] = "paper"
-    direction: Literal["long", "both", "short"] = "both"
+    direction: Literal["long", "both", "short"] = "long"   # shorts off 29 Dec 2026: they lost money in every slow_momentum_test.py list
 
     # ── Strategy ──────────────────────────────────────────────────────────────
     primary_strategy: str = "residual_mom"   # Blitz et al 2011
