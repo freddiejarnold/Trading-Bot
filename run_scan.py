@@ -220,6 +220,30 @@ if scan_type == "reset_drawdown":
     sys.exit(0)
 
 # ─────────────────────────────────────────────────────────────────────────────
+# CLOSE NAMED POSITIONS (manual only, paper only). Outside market hours the sales
+# wait for the next open.
+# ─────────────────────────────────────────────────────────────────────────────
+if scan_type == "close_positions":
+    if cfg.mode != "paper" or "paper-api" not in cfg.alpaca_base_url:
+        print("Refused: this only works on the paper account.")
+        sys.exit(1)
+    from executor import close_position, _get_alpaca
+    want = [t.strip().upper() for t in os.environ.get("CLOSE_TICKERS", "").split(",") if t.strip()]
+    api  = _get_alpaca()
+    held = {p.symbol: p for p in api.list_positions()}
+    busy = {o.symbol for o in api.list_orders(status="open", limit=500) if o.type == "market"}
+    done, failed = [], []
+    for t in want:
+        if t not in held: print(f"  {t}: not held, skipped"); continue
+        if t in busy:     print(f"  {t}: already being closed, skipped"); continue
+        (done if close_position(t, reason="closed by hand").get("closed") else failed).append(t)
+    print(f"Close requested: {', '.join(done) or 'none'}. Failed: {', '.join(failed) or 'none'}")
+    for o in api.list_orders(status="all", limit=20):
+        if o.symbol in want and o.type == "market" and o.status not in ("canceled", "expired"): print(f"  order: {o.side} {o.qty} {o.symbol} {o.time_in_force} status={o.status}")
+    send(f"Closing {', '.join(done) or 'nothing'} at the next open." + (f" Failed: {', '.join(failed)}" if failed else ""))
+    sys.exit(1 if failed else 0)
+
+# ─────────────────────────────────────────────────────────────────────────────
 # STOP CHECK (manual, report only)
 # ─────────────────────────────────────────────────────────────────────────────
 if scan_type == "stop_check":
