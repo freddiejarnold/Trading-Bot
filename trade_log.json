@@ -133,6 +133,28 @@
       "exit_date": null,
       "exit_reason": null,
       "created_at": "2026-12-29T16:02:01.408742"
+    },
+    {
+      "id": "trade_20261229_164631",
+      "ticker": "AMD",
+      "side": "long",
+      "entry": 480.48,
+      "stop": 447.95,
+      "take_profit": 529.29,
+      "shares": 18,
+      "risk_dollars": 585.54,
+      "entry_date": "2026-12-29",
+      "status": "open",
+      "mode": "paper",
+      "port_weight": 1.0,
+      "primary_score": 0.0889,
+      "tt_conditions": 5,
+      "pnl": null,
+      "r_multiple": null,
+      "exit_price": null,
+      "exit_date": null,
+      "exit_reason": null,
+      "created_at": "2026-12-29T16:46:31.013715"
     }
   ],
   "regime": [
@@ -142,9 +164,9 @@
       "vix_rank": 18.7,
       "vix_secondary_block": false,
       "n_long_candidates": 3,
-      "n_short_candidates": 1,
+      "n_short_candidates": 0,
       "size_scalar": 1.0,
-      "timestamp": "2026-12-29T16:02:01.408145"
+      "timestamp": "2026-12-29T16:46:31.012971"
     },
     {
       "date": "2026-12-28",
@@ -327,5 +349,5 @@
       "timestamp": "2026-10-12T23:43:12.994822"
     }
   ],
-  "last_updated": "2026-12-29T16:02:01.408745"
+  "last_updated": "2026-12-29T16:46:31.013719"
 }
