@@ -1,6 +1,6 @@
 {
  "rule": "stop 1.5 daily ranges, sell after a close below the 21 day EMA",
- "peak": 100199.88,
+ "peak": 100223.72,
  "trades": [
   {
    "s": "LDOS",
@@ -51,6 +51,16 @@
    "entry": 476.705,
    "stop": 439.76,
    "weight": 0.0382
+  },
+  {
+   "s": "TMDX",
+   "status": "open",
+   "day": "2026-12-30",
+   "signal": "10:06",
+   "ema": 21,
+   "entry": 95.07,
+   "stop": 88.76,
+   "weight": 0.0484
   }
  ],
  "start": [
