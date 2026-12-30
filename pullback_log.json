@@ -61,6 +61,16 @@
    "entry": 95.07,
    "stop": 88.76,
    "weight": 0.0484
+  },
+  {
+   "s": "META",
+   "status": "open",
+   "day": "2026-12-30",
+   "signal": "10:22",
+   "ema": 9,
+   "entry": 712.38,
+   "stop": 681.91,
+   "weight": 0.0641
   }
  ],
  "start": [
