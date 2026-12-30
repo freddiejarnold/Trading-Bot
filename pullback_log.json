@@ -1,6 +1,6 @@
 {
  "rule": "stop 1.5 daily ranges, sell after a close below the 21 day EMA",
- "peak": 100000.0,
+ "peak": 100199.88,
  "trades": [
   {
    "s": "LDOS",
