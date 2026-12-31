@@ -88,7 +88,8 @@ def main(rehearse, send):
     start = rehearse or START; changed = lock() != LOCK; print("Lock:", lock(), "CHANGED" if changed else "ok")
     if not rehearse and pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize() <= pd.Timestamp(START): print("Starts after the first trading day of 2027."); return
     first = (pd.Timestamp(start) - pd.DateOffset(years=4, months=7)).strftime("%Y-%m-%d"); mon = (pd.Timestamp(start) - pd.DateOffset(months=6)).strftime("%Y-%m-01")
-    D, px, F, L, T0 = M.load(first=first, monthly=mon, since=mon); S = M.signals_all(D, px.SPY, F); half = M.vix_half(px.index); R, T = race(D, S, L, half, px.SPY, start)
+    D, px, F, L, T0 = M.load(first=first, monthly=mon, since=mon); keep = px.index < pd.Timestamp.now(tz="America/New_York").tz_localize(None).normalize(); D, px, F, L = {k: v[keep] for k, v in D.items()}, px[keep], F[keep], {k: v[keep] for k, v in L.items()}      # finished days only
+    S = M.signals_all(D, px.SPY, F); half = M.vix_half(px.index); R, T = race(D, S, L, half, px.SPY, start)
     if R is None: print("No trading days yet."); return
     for k, r in live(start).items(): R[k] = r.reindex(R.index)
     text, res = report(R, T, start, changed, bool(rehearse)); print(text)
