@@ -1,0 +1,58 @@
+name: Forward test scoreboard
+
+# Every Saturday, from January 2027. Updates FORWARD_TEST.md. Reads prices and account values only, places no orders.
+on:
+  schedule:
+    - cron: '23 9 * * 6'
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: 'Practice run from this date, e.g. 2026-10-01. Saves nothing. Leave empty for the real update'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forward-test
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q "requests>=2.31" "pandas>=2.0" "numpy>=1.26" "yfinance>=0.2.40" ta scipy
+      - run: python -W ignore forward_test.py --selftest
+      - name: Update
+        env:
+          REHEARSE: ${{ inputs.rehearse }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          PULLBACK_ALPACA_KEY: ${{ secrets.PULLBACK_ALPACA_KEY }}
+          PULLBACK_ALPACA_SECRET: ${{ secrets.PULLBACK_ALPACA_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -o pipefail
+          if [ -n "$REHEARSE" ]; then python -W ignore forward_test.py --rehearse "$REHEARSE" | tee out.txt
+          elif [ "$(date +%-d)" -le 7 ]; then python -W ignore forward_test.py --send | tee out.txt     # first Saturday of the month: also to Telegram
+          else python -W ignore forward_test.py | tee out.txt; fi
+          cat out.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the scoreboard
+        if: inputs.rehearse == ''
+        run: |
+          [ -f forward_results.json ] || exit 0
+          git config user.name "Forward Test"; git config user.email "bot@trading"
+          git add forward_results.json FORWARD_TEST.md
+          git diff --staged --quiet && exit 0
+          git commit -qm "Update forward test [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1
